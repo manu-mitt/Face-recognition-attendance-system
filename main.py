@@ -30,8 +30,8 @@ def main_cli():
         if not success:
             img = captureScreen()
 
-        # Resize for faster processing
-        imgS = cv2.resize(img, (0, 0), None, 0.25, 0.25)
+        # Resize for faster processing (0.5x scale)
+        imgS = cv2.resize(img, (0, 0), None, 0.5, 0.5)
         imgS = cv2.cvtColor(imgS, cv2.COLOR_BGR2RGB)
 
         face_locations = recognizer.get_face_locations(imgS)
@@ -41,7 +41,7 @@ def main_cli():
             name = recognizer.recognize_face(face_encoding)
             
             y1, x2, y2, x1 = face_loc
-            y1, x2, y2, x1 = y1 * 4, x2 * 4, y2 * 4, x1 * 4
+            y1, x2, y2, x1 = y1 * 2, x2 * 2, y2 * 2, x1 * 2
 
             if name:
                 color = (0, 255, 0)
