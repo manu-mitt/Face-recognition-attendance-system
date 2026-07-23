@@ -2,7 +2,12 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 import os
-import cv2
+try:
+    import cv2
+    HAS_CV2 = True
+except Exception:
+    HAS_CV2 = False
+
 import numpy as np
 from datetime import datetime, timedelta
 from PIL import Image
@@ -21,8 +26,13 @@ try:
 except Exception:
     HAS_FITZ = False
 
-# Initialize OpenCV Haar Cascade Face Detector (Always available in cv2)
-face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+# Initialize OpenCV Haar Cascade Face Detector if available
+face_cascade = None
+if HAS_CV2:
+    try:
+        face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    except Exception:
+        face_cascade = None
 
 # ── Page Config ──────────────────────────────────────────────────────────────
 st.set_page_config(
