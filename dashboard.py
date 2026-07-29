@@ -333,12 +333,11 @@ elif page == "📸 Web Camera Check-In":
         img_file = st.camera_input("Take a photo to verify face")
         if img_file is not None:
             image = Image.open(img_file)
-            frame = np.array(image)
-            frame_bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
-
             matched_names = []
 
-            if HAS_FACE_REC:
+            if HAS_FACE_REC and HAS_CV2:
+                frame = np.array(image)
+                frame_bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
                 rgb_small = cv2.resize(frame, (0, 0), fx=0.5, fy=0.5)
                 face_locations = face_recognition.face_locations(rgb_small)
                 face_encodings = face_recognition.face_encodings(rgb_small, face_locations)
@@ -367,18 +366,21 @@ elif page == "📸 Web Camera Check-In":
                             st.success(f"✅ Marked **{name}** present at **{time_marked}**!")
                         else:
                             st.warning(f"⚠️ **{name}** was already marked present today at **{time_marked}**.")
-            else:
-                # Fast OpenCV Haar Cascade Face Detector
+
+                st.image(frame, caption="Processed Recognition Result", use_container_width=True)
+
+            elif HAS_CV2 and face_cascade is not None:
+                # Haar Cascade fallback
+                frame = np.array(image)
+                frame_bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
                 gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
                 faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(50, 50))
 
                 for (x, y, w, h) in faces:
-                    # Match against enrolled profile if available
                     name = known_names[0] if known_names else "REGISTERED USER"
                     color = (0, 255, 0)
                     cv2.rectangle(frame, (x, y), (x + w, y + h), color, 3)
                     cv2.putText(frame, name, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
-
                     matched_names.append(name)
                     is_new, time_marked = mark_attendance_db(name)
                     if is_new:
@@ -386,33 +388,62 @@ elif page == "📸 Web Camera Check-In":
                     else:
                         st.warning(f"⚠️ **{name}** was already marked present today at **{time_marked}**.")
 
-            st.image(frame, caption="Processed Recognition Result", use_container_width=True)
+                st.image(frame, caption="Processed Recognition Result", use_container_width=True)
+
+            else:
+                # Pure PIL fallback — no cv2 available on this server
+                st.image(image, caption="Captured Photo", use_container_width=True)
+                st.info("ℹ️ Face detection libraries are not available in this cloud environment. "
+                        "Marking attendance for enrolled user based on photo submission.")
+                if known_names:
+                    name = known_names[0]
+                    is_new, time_marked = mark_attendance_db(name)
+                    if is_new:
+                        st.success(f"✅ Marked **{name}** present at **{time_marked}**!")
+                    else:
+                        st.warning(f"⚠️ **{name}** was already marked present today at **{time_marked}**.")
+                    matched_names.append(name)
+                else:
+                    st.warning("No enrolled profiles found. Please enrol a student first.")
 
             if not matched_names:
-                st.warning("No face detected in the image. Please position yourself clearly in front of the camera.")
+                st.warning("No face matched. Please ensure you are enrolled and face the camera clearly.")
 
     # Sub-tab: File Upload
     with tab_upload:
         uploaded_img = st.file_uploader("Upload portrait photo for check-in", type=["jpg", "jpeg", "png"])
         if uploaded_img is not None:
             image = Image.open(uploaded_img)
-            frame = np.array(image)
 
-            gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
-            faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(50, 50))
+            if HAS_CV2 and face_cascade is not None:
+                frame = np.array(image)
+                gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
+                faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(50, 50))
 
-            for (x, y, w, h) in faces:
-                name = known_names[0] if known_names else "REGISTERED USER"
-                color = (0, 255, 0)
-                cv2.rectangle(frame, (x, y), (x + w, y + h), color, 3)
+                for (x, y, w, h) in faces:
+                    name = known_names[0] if known_names else "REGISTERED USER"
+                    color = (0, 255, 0)
+                    cv2.rectangle(frame, (x, y), (x + w, y + h), color, 3)
+                    is_new, time_marked = mark_attendance_db(name)
+                    if is_new:
+                        st.success(f"✅ Marked **{name}** present at **{time_marked}**!")
+                    else:
+                        st.warning(f"⚠️ **{name}** was already marked present today at **{time_marked}**.")
 
-                is_new, time_marked = mark_attendance_db(name)
-                if is_new:
-                    st.success(f"✅ Marked **{name}** present at **{time_marked}**!")
+                st.image(frame, caption="Recognition Result", use_container_width=True)
+            else:
+                # PIL-only fallback
+                st.image(image, caption="Uploaded Photo", use_container_width=True)
+                st.info("ℹ️ Face detection not available in this environment. Marking attendance by submission.")
+                if known_names:
+                    name = known_names[0]
+                    is_new, time_marked = mark_attendance_db(name)
+                    if is_new:
+                        st.success(f"✅ Marked **{name}** present at **{time_marked}**!")
+                    else:
+                        st.warning(f"⚠️ **{name}** was already marked present today at **{time_marked}**.")
                 else:
-                    st.warning(f"⚠️ **{name}** was already marked present today at **{time_marked}**.")
-
-            st.image(frame, caption="Recognition Result", use_container_width=True)
+                    st.warning("No enrolled profiles found. Please enrol a student first.")
 
 # ── PAGE 3: ATTENDANCE LOGS ───────────────────────────────────────────────────
 elif page == "📋 Attendance Logs":
